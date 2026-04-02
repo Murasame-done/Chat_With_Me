@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "digital-human-backend"
+version = "0.1.0"
+description = "First-stage backend for a multimodal digital human assistant"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115.0",
+  "httpx>=0.27.0",
+  "langgraph>=1.1.0",
+  "langsmith>=0.7.0",
+  "pydantic>=2.8.0",
+  "pymilvus>=2.6.0",
+  "redis>=7.0.0",
+  "tenacity>=9.0.0",
+  "uvicorn>=0.30.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "fakeredis>=2.34.0",
+  "pytest>=8.3.0",
+  "pytest-asyncio>=0.24.0",
+]
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["backend*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "e2e: tests that require external services and env configuration",
+  "live: tests that hit live providers or infrastructure",
+]
+addopts = "-ra --basetemp=backend/.runtime/pytest_tmp"

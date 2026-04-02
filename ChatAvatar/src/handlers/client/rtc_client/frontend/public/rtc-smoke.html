@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RTC Smoke</title>
+  <style>
+    body { font-family: sans-serif; background: #111827; color: #f3f4f6; padding: 24px; }
+    pre { white-space: pre-wrap; background: #1f2937; padding: 16px; border-radius: 12px; }
+    .ok { color: #34d399; }
+    .bad { color: #f87171; }
+  </style>
+</head>
+<body>
+  <h1>RTC Smoke Test</h1>
+  <p id="status">running</p>
+  <pre id="log"></pre>
+  <script>
+    const logNode = document.getElementById('log')
+    const statusNode = document.getElementById('status')
+    const logs = []
+    const remoteKinds = new Set()
+
+    function log(message, extra) {
+      const line = extra === undefined ? String(message) : `${message} ${JSON.stringify(extra)}`
+      logs.push(line)
+      logNode.textContent = logs.join('\n')
+      console.log(line)
+    }
+
+    function createVideoTrack() {
+      const canvas = document.createElement('canvas')
+      canvas.width = 640
+      canvas.height = 360
+      const ctx = canvas.getContext('2d')
+      let frame = 0
+      setInterval(() => {
+        frame += 1
+        ctx.fillStyle = '#111827'
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+        ctx.fillStyle = '#f59e0b'
+        ctx.fillRect((frame * 7) % canvas.width, 32, 96, 96)
+        ctx.fillStyle = '#f3f4f6'
+        ctx.font = '24px sans-serif'
+        ctx.fillText(`frame ${frame}`, 24, 180)
+      }, 100)
+      const stream = canvas.captureStream(10)
+      return stream.getVideoTracks()[0]
+    }
+
+    function createAudioTrack() {
+      const AudioContextCtor = window.AudioContext || window.webkitAudioContext
+      const audioContext = new AudioContextCtor()
+      const oscillator = audioContext.createOscillator()
+      const gain = audioContext.createGain()
+      const destination = audioContext.createMediaStreamDestination()
+      oscillator.type = 'sine'
+      oscillator.frequency.value = 440
+      gain.gain.value = 0.02
+      oscillator.connect(gain)
+      gain.connect(destination)
+      oscillator.start()
+      return destination.stream.getAudioTracks()[0]
+    }
+
+    async function collectIceStats(pc) {
+      const stats = await pc.getStats()
+      const locals = []
+      const remotes = []
+      const pairs = []
+      stats.forEach((report) => {
+        if (report.type === 'local-candidate') {
+          locals.push({
+            id: report.id,
+            candidateType: report.candidateType,
+            protocol: report.protocol,
+            address: report.address,
+            port: report.port,
+            url: report.url || null,
+          })
+        }
+        if (report.type === 'remote-candidate') {
+          remotes.push({
+            id: report.id,
+            candidateType: report.candidateType,
+            protocol: report.protocol,
+            address: report.address,
+            port: report.port,
+            url: report.url || null,
+          })
+        }
+        if (report.type === 'candidate-pair') {
+          pairs.push({
+            id: report.id,
+            state: report.state,
+            nominated: report.nominated,
+            writable: report.writable,
+            readable: report.readable,
+            bytesSent: report.bytesSent,
+            bytesReceived: report.bytesReceived,
+            localCandidateId: report.localCandidateId,
+            remoteCandidateId: report.remoteCandidateId,
+          })
+        }
+      })
+      return { locals, remotes, pairs }
+    }
+
+    async function main() {
+      log('starting rtc smoke test')
+      const videoTrack = createVideoTrack()
+      const audioTrack = createAudioTrack()
+      const localStream = new MediaStream([audioTrack, videoTrack])
+      const initConfigResponse = await fetch('/openavatarchat/initconfig')
+      log('initconfig response', initConfigResponse.status)
+      const initConfig = await initConfigResponse.json()
+      log('rtc config', initConfig.rtc_configuration || null)
+      const pc = new RTCPeerConnection(initConfig.rtc_configuration || undefined)
+      window.__rtcPeerConnection = pc
+      const dc = pc.createDataChannel('text')
+
+      dc.onopen = () => {
+        log('data channel open')
+        dc.send('handshake')
+        dc.send(JSON.stringify({ type: 'init' }))
+      }
+      dc.onerror = (event) => log('data channel error', event?.message || 'unknown')
+      dc.onmessage = (event) => log('data channel message', event.data)
+      pc.onconnectionstatechange = () => log('connection state', pc.connectionState)
+      pc.oniceconnectionstatechange = () => log('ice state', pc.iceConnectionState)
+      pc.onicegatheringstatechange = () => log('ice gathering state', pc.iceGatheringState)
+      pc.onicecandidateerror = (event) => {
+        log('ice candidate error', {
+          address: event.address || null,
+          port: event.port || null,
+          url: event.url || null,
+          errorCode: event.errorCode || null,
+          errorText: event.errorText || null,
+        })
+      }
+      pc.ontrack = (event) => {
+        event.streams.forEach((stream) => {
+          stream.getTracks().forEach((track) => {
+            remoteKinds.add(track.kind)
+            log('remote track', track.kind)
+          })
+        })
+      }
+      pc.onicecandidate = ({ candidate }) => {
+        if (!candidate) {
+          log('local ice candidate', 'complete')
+          return
+        }
+        log('local ice candidate', candidate.candidate)
+        fetch('/webrtc/offer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            candidate: candidate.toJSON(),
+            webrtc_id: window.__webrtcId,
+            type: 'ice-candidate',
+          }),
+        }).catch((error) => log('ice candidate post failed', error.message || String(error)))
+      }
+
+      localStream.getTracks().forEach((track) => pc.addTrack(track, localStream))
+      const offer = await pc.createOffer()
+      await pc.setLocalDescription(offer)
+      window.__webrtcId = `smoke_${Date.now()}`
+      const response = await fetch('/webrtc/offer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sdp: offer.sdp,
+          type: offer.type,
+          webrtc_id: window.__webrtcId,
+        }),
+      })
+      log('offer response', response.status)
+      const answer = await response.json()
+      log('offer answer', answer)
+      await pc.setRemoteDescription(answer)
+      await new Promise((resolve) => setTimeout(resolve, 12000))
+
+      const iceStats = await collectIceStats(pc)
+      const summary = {
+        connectionState: pc.connectionState,
+        iceConnectionState: pc.iceConnectionState,
+        iceGatheringState: pc.iceGatheringState,
+        signalingState: pc.signalingState,
+        dataChannelState: dc.readyState,
+        remoteKinds: Array.from(remoteKinds),
+        iceStats,
+      }
+      const passed = (
+        ['connected', 'completed'].includes(pc.iceConnectionState) ||
+        pc.connectionState === 'connected'
+      ) && remoteKinds.size > 0
+      statusNode.textContent = passed ? 'PASS' : 'FAIL'
+      statusNode.className = passed ? 'ok' : 'bad'
+      log('summary', summary)
+      log('result', passed ? 'PASS' : 'FAIL')
+      window.__rtcSmokeSummary = summary
+    }
+
+    main().catch((error) => {
+      statusNode.textContent = 'FAIL'
+      statusNode.className = 'bad'
+      log('fatal', error && error.stack ? error.stack : String(error))
+    })
+  </script>
+</body>
+</html>

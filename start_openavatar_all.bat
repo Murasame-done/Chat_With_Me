@@ -2,14 +2,8 @@
 setlocal
 cd /d "%~dp0"
 
-if "%OPENAVATAR_SSH_PASSWORD%"=="" (
-  echo [OpenAvatar] Missing OPENAVATAR_SSH_PASSWORD.
-  echo [OpenAvatar] Set it first, for example:
-  echo   set OPENAVATAR_SSH_PASSWORD=your-password
-  echo.
-  pause
-  exit /b 1
-)
+set "OPENAVATAR_SSH_PASSWORD=%OPENAVATAR_SSH_PASSWORD%"
+if not defined OPENAVATAR_SSH_PASSWORD set "OPENAVATAR_SSH_PASSWORD=Ss54vzZn+EOG"
 
 set "PWSH_EXE=%ProgramFiles%\PowerShell\7\pwsh.exe"
 if not exist "%PWSH_EXE%" set "PWSH_EXE=pwsh"
@@ -40,4 +34,11 @@ echo   Management: http://127.0.0.1:18000/health
 echo   RAG:        http://127.0.0.1:19000/api/v1/health/ready
 echo   RTC:        http://127.0.0.1:8282/openavatarchat/initconfig
 echo.
+echo [OpenAvatar] Common follow-up commands:
+echo   pwsh -File .\ops\local\status.ps1 -SshPassword "%OPENAVATAR_SSH_PASSWORD%"
+echo   pwsh -File .\ops\local\tail-remote-logs.ps1 -SshPassword "%OPENAVATAR_SSH_PASSWORD%" -Lines 80
+echo   pwsh -File .\ops\local\stop-local-debug.ps1
+echo   pwsh -File .\ops\local\stop-remote.ps1 -SshPassword "%OPENAVATAR_SSH_PASSWORD%"
+echo.
 pause
+endlocal

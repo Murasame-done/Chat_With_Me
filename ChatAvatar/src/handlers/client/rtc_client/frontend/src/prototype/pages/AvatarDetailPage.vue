@@ -79,6 +79,8 @@ const dependencyItems = computed(() => {
   }))
 })
 
+const transitionName = computed(() => `avatar-focus-${props.avatarId.replace(/[^a-zA-Z0-9_-]/g, '_')}`)
+
 async function load() {
   loading.value = true
   try {
@@ -122,7 +124,7 @@ onMounted(load)
 
   <section v-else-if="avatar" class="page-grid">
     <article class="surface-card profile-hero">
-      <div class="profile-hero__visual">
+      <div class="profile-hero__visual" :style="{ viewTransitionName: transitionName }">
         <img
           v-if="resolveImage(avatar.avatar_image_url || avatar.selected_lam_asset_preview_url)"
           class="profile-hero__image"

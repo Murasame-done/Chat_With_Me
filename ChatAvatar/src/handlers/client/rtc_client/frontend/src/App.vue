@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import AvatarChatPage from './prototype/pages/AvatarChatPage.vue'
 import AvatarDebugChatPage from './prototype/pages/AvatarDebugChatPage.vue'
 import AvatarDetailPage from './prototype/pages/AvatarDetailPage.vue'
@@ -9,7 +9,9 @@ import AvatarListPage from './prototype/pages/AvatarListPage.vue'
 import ConfigsPage from './prototype/pages/ConfigsPage.vue'
 import HealthPage from './prototype/pages/HealthPage.vue'
 import SessionsPage from './prototype/pages/SessionsPage.vue'
+import AwakeningOverlay from './prototype/components/AwakeningOverlay.vue'
 import HealthStatusPopover from './prototype/components/HealthStatusPopover.vue'
+import KineticBackground from './prototype/components/KineticBackground.vue'
 import { getManagementHealth, getRagReadyHealth, getRtcInitConfig } from './prototype/api'
 import { navigate, useHashRoute, type AppRoute } from './prototype/router'
 
@@ -33,6 +35,9 @@ type SectionLink = {
 }
 
 const route = useHashRoute()
+const showAwakening = ref(false)
+const awakeningPlayed = ref(false)
+let awakeningTimerId: number | undefined
 
 const routeDescriptors: Record<AppRoute['name'], RouteDescriptor> = {
   avatars: {
@@ -159,6 +164,7 @@ const railItems: RailItem[] = [
 const isDebugRoute = computed(() =>
   ['avatar-debug-chat', 'avatar-debug-knowledge', 'sessions', 'admin-configs', 'admin-health'].includes(route.value.name),
 )
+const isChatRoute = computed(() => route.value.name === 'avatar-chat')
 
 const sectionLinks = computed<SectionLink[]>(() => {
   if (route.value.name === 'avatar-debug-chat' || route.value.name === 'avatar-debug-knowledge') {
@@ -332,6 +338,26 @@ const healthStatuses = ref({
 const healthCheckedAt = ref<string | null>(null)
 let timerId: number | undefined
 
+function triggerAwakeningIfNeeded(routeName: AppRoute['name']) {
+  const awakeningKey = 'openavatar-awakening-v2'
+  if (routeName !== 'avatars') {
+    return
+  }
+  if (window.sessionStorage.getItem(awakeningKey)) {
+    return
+  }
+  if (awakeningTimerId) {
+    window.clearTimeout(awakeningTimerId)
+  }
+
+  showAwakening.value = true
+  awakeningPlayed.value = true
+  window.sessionStorage.setItem(awakeningKey, '1')
+  awakeningTimerId = window.setTimeout(() => {
+    showAwakening.value = false
+  }, 2600)
+}
+
 async function refreshHealth() {
   const [managementResult, ragResult, rtcResult] = await Promise.allSettled([
     getManagementHealth(),
@@ -375,15 +401,46 @@ onMounted(() => {
   }, 45000)
 })
 
+watch(
+  () => route.value.name,
+  (routeName) => {
+    triggerAwakeningIfNeeded(routeName)
+  },
+  { immediate: true },
+)
+
 onUnmounted(() => {
   if (timerId) {
     window.clearInterval(timerId)
+  }
+  if (awakeningTimerId) {
+    window.clearTimeout(awakeningTimerId)
   }
 })
 </script>
 
 <template>
-  <div class="soft-shell" :class="{ 'soft-shell--debug': isDebugRoute }">
+  <div v-if="isChatRoute" class="immersive-shell immersive-shell--chat">
+    <KineticBackground />
+
+    <transition name="awakening-fade">
+      <AwakeningOverlay v-if="showAwakening" />
+    </transition>
+
+    <main class="immersive-shell__content">
+      <transition name="shell-fade" mode="out-in">
+        <component :is="currentPage" :key="route.path" v-bind="componentProps" />
+      </transition>
+    </main>
+  </div>
+
+  <div v-else class="soft-shell" :class="{ 'soft-shell--debug': isDebugRoute }">
+    <KineticBackground />
+
+    <transition name="awakening-fade">
+      <AwakeningOverlay v-if="showAwakening" />
+    </transition>
+
     <aside class="floating-rail">
       <button class="floating-rail__brand" type="button" @click="navigate('/avatars')">
         <span class="floating-rail__brand-mark">OA</span>
@@ -416,7 +473,7 @@ onUnmounted(() => {
     </aside>
 
     <main class="soft-shell__main">
-      <header class="soft-topbar">
+      <header class="soft-topbar" :class="{ 'soft-topbar--awakened': awakeningPlayed }">
         <div class="soft-topbar__main">
           <div class="soft-topbar__copy">
             <p class="soft-topbar__eyebrow">{{ pageDescriptor.eyebrow }}</p>

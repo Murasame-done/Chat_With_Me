@@ -14,8 +14,8 @@ const accessClick = async () => {
       <span class="icon-wrap">
         <VideoCameraOutlined />
       </span>
-      <strong>唤醒设备权限</strong>
-      <p>点击后获取摄像头和麦克风权限，再进入实时会话链路。</p>
+      <strong>唤醒数字人</strong>
+      <p>先获取摄像头和麦克风权限，再进入当前数字人的实时对话。</p>
     </button>
   </div>
 </template>

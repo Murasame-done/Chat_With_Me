@@ -78,11 +78,26 @@ function currentPath(): string {
 
 export function navigate(path: string, replace = false) {
   const target = normalizePath(path)
-  if (replace) {
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${target}`)
+  const applyNavigation = () => {
+    if (replace) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${target}`)
+      return
+    }
+    window.location.hash = target
+  }
+
+  const transitionDocument = document as Document & {
+    startViewTransition?: (callback: () => void) => void
+  }
+
+  if (transitionDocument.startViewTransition) {
+    transitionDocument.startViewTransition(() => {
+      applyNavigation()
+    })
     return
   }
-  window.location.hash = target
+
+  applyNavigation()
 }
 
 export function useHashRoute() {

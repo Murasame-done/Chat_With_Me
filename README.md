@@ -33,6 +33,8 @@
 │  └─ 当前管理前端与一部分运行时代码
 ├─ OpenAvatarChat/
 │  └─ 后端、RTC、LAM 接入、Digital Human RAG 主代码
+├─ OpenAvatar_Debug_Bundle/
+│  └─ 给另一台电脑直接做 SSH 联调的一键入口
 ├─ ops/
 │  └─ 本地联调与 AutoDL 远端运维脚本
 └─ docs/
@@ -119,6 +121,41 @@ $env:OPENAVATAR_SSH_PASSWORD='your-password'
 
 ```text
 start_openavatar_all.bat
+```
+
+## 给别的电脑的一键联调包
+
+如果是另一台电脑来接 AutoDL 镜像做联调，优先使用：
+
+```text
+OpenAvatar_Debug_Bundle/
+```
+
+推荐顺序：
+
+1. 双击 `OpenAvatar_Debug_Bundle/00_setup_and_start.bat`
+2. 输入 SSH 命令，例如：
+   `ssh -p 49247 root@connect.westd.seetacloud.com`
+3. 输入 SSH 密码
+4. 等待它自动完成：
+   - 同步远端脚本
+   - 重启远端服务
+   - 启动本地 SSH 隧道
+   - 启动前端 `5173`
+
+后续常用入口：
+
+1. `OpenAvatar_Debug_Bundle/01_start_debug.bat`
+2. `OpenAvatar_Debug_Bundle/02_status.bat`
+3. `OpenAvatar_Debug_Bundle/03_stop_local_debug.bat`
+4. `OpenAvatar_Debug_Bundle/04_stop_remote_services.bat`
+5. `OpenAvatar_Debug_Bundle/05_prepare_avatar_rtc.bat`
+6. `OpenAvatar_Debug_Bundle/06_tail_remote_logs.bat`
+
+联调包详细说明见：
+
+```text
+OpenAvatar_Debug_Bundle/README.md
 ```
 
 ## 远端常用命令

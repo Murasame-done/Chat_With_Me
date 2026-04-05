@@ -91,6 +91,7 @@ Invoke-RobocopySafe -Source (Join-Path $repoRoot 'docs') -Destination (Join-Path
 Invoke-RobocopySafe -Source (Join-Path $repoRoot 'ops') -Destination (Join-Path $exportRoot 'ops') -ExcludeDirs @(
   (Join-Path $repoRoot 'ops\runtime')
 )
+Invoke-RobocopySafe -Source (Join-Path $repoRoot 'OpenAvatar_Debug_Bundle') -Destination (Join-Path $exportRoot 'OpenAvatar_Debug_Bundle')
 
 # ChatAvatar publish copy
 $chatAvatarSource = Join-Path $repoRoot 'ChatAvatar'
@@ -118,12 +119,22 @@ Copy-FileList -SourceRoot $chatAvatarSource -DestinationRoot $chatAvatarDestinat
 Invoke-RobocopySafe -Source (Join-Path $chatAvatarSource 'backend') -Destination (Join-Path $chatAvatarDestination 'backend')
 Invoke-RobocopySafe -Source (Join-Path $chatAvatarSource 'config') -Destination (Join-Path $chatAvatarDestination 'config')
 Invoke-RobocopySafe -Source (Join-Path $chatAvatarSource 'docs') -Destination (Join-Path $chatAvatarDestination 'docs')
-Invoke-RobocopySafe -Source (Join-Path $chatAvatarSource 'resource') -Destination (Join-Path $chatAvatarDestination 'resource')
+Invoke-RobocopySafe -Source (Join-Path $chatAvatarSource 'resource') -Destination (Join-Path $chatAvatarDestination 'resource') -ExcludeDirs @(
+  (Join-Path $chatAvatarSource 'resource\avatar\liteavatar')
+)
 Invoke-RobocopySafe -Source (Join-Path $chatAvatarSource 'scripts') -Destination (Join-Path $chatAvatarDestination 'scripts')
 Invoke-RobocopySafe -Source (Join-Path $chatAvatarSource 'src') -Destination (Join-Path $chatAvatarDestination 'src') -ExcludeDirs @(
   (Join-Path $chatAvatarSource 'src\handlers\client\rtc_client\frontend\node_modules'),
   (Join-Path $chatAvatarSource 'src\handlers\client\rtc_client\frontend\dist'),
   (Join-Path $chatAvatarSource 'src\handlers\client\rtc_client\frontend\.vite'),
+  (Join-Path $chatAvatarSource 'src\handlers\client\h5_rendering_client\lam_samples'),
+  (Join-Path $chatAvatarSource 'src\handlers\avatar\liteavatar\algo\liteavatar\weights'),
+  (Join-Path $chatAvatarSource 'src\handlers\avatar\liteavatar\algo\liteavatar\data'),
+  (Join-Path $chatAvatarSource 'src\handlers\avatar\musetalk\MuseTalk\assets\demo'),
+  (Join-Path $chatAvatarSource 'src\handlers\avatar\musetalk\MuseTalk\data\video'),
+  (Join-Path $chatAvatarSource 'src\handlers\vad\silerovad\silero_vad\examples'),
+  (Join-Path $chatAvatarSource 'src\handlers\vad\silerovad\silero_vad\src\silero_vad\data'),
+  (Join-Path $chatAvatarSource 'src\third_party\gradio_webrtc_videochat\dist'),
   (Join-Path $chatAvatarSource 'src\__pycache__')
 ) -ExcludeFiles @(
   '*.pyc'
@@ -167,7 +178,11 @@ Invoke-RobocopySafe -Source (Join-Path $oacSource 'src') -Destination (Join-Path
   (Join-Path $oacSource 'src\handlers\avatar\liteavatar\algo\liteavatar\weights'),
   (Join-Path $oacSource 'src\handlers\llm\minicpm\MiniCPM-o\assets'),
   (Join-Path $oacSource 'src\handlers\llm\minicpm\MiniCPM-o\docs'),
+  (Join-Path $oacSource 'src\handlers\avatar\musetalk\MuseTalk\data\video'),
   (Join-Path $oacSource 'src\handlers\vad\silerovad\silero_vad\examples'),
+  (Join-Path $oacSource 'src\handlers\vad\silerovad\silero_vad\src\silero_vad\data'),
+  (Join-Path $oacSource 'src\handlers\client\rtc_client\frontend\dist'),
+  (Join-Path $oacSource 'src\third_party\gradio_webrtc_videochat\dist'),
   (Join-Path $oacSource 'src\__pycache__')
 ) -ExcludeFiles @(
   '*.pyc',

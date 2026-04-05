@@ -5,11 +5,21 @@ import StatusBadge from '../components/StatusBadge.vue'
 import { deleteAvatar, listAvatars } from '../api'
 import { navigate } from '../router'
 import type { AvatarResponse } from '../types'
-import { clip, formatDate, formatError, initialsOf, resolveImage } from '../utils'
+import {
+  accentRgbFromSeed,
+  accentStyleVars,
+  clip,
+  formatDate,
+  formatError,
+  initialsOf,
+  resolveImage,
+  sampleImageAccent,
+} from '../utils'
 
 const loading = ref(false)
 const avatars = ref<AvatarResponse[]>([])
 const filterText = ref('')
+const accentStyleMap = ref<Record<string, Record<string, string>>>({})
 
 const filteredAvatars = computed(() => {
   const keyword = filterText.value.trim().toLowerCase()
@@ -74,10 +84,34 @@ function imageSource(avatar: AvatarResponse) {
   return resolveImage(avatar.avatar_image_url || avatar.selected_lam_asset_preview_url)
 }
 
+function transitionNameForAvatar(avatar: AvatarResponse) {
+  return `avatar-focus-${avatar.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`
+}
+
+function cardToneStyle(avatar: AvatarResponse) {
+  return accentStyleMap.value[avatar.id] || accentStyleVars(accentRgbFromSeed(avatar.name || avatar.id))
+}
+
+async function hydrateAccentStyles(items: AvatarResponse[]) {
+  const nextMap: Record<string, Record<string, string>> = {}
+
+  await Promise.all(
+    items.map(async (avatar) => {
+      const image = imageSource(avatar)
+      const sampled = await sampleImageAccent(image)
+      nextMap[avatar.id] = accentStyleVars(sampled || accentRgbFromSeed(avatar.name || avatar.id))
+    }),
+  )
+
+  accentStyleMap.value = nextMap
+}
+
 async function load() {
   loading.value = true
   try {
-    avatars.value = await listAvatars()
+    const result = await listAvatars()
+    avatars.value = result
+    void hydrateAccentStyles(result)
   } catch (error) {
     message.error(formatError(error))
   } finally {
@@ -176,74 +210,85 @@ onMounted(load)
         :key="avatar.id"
         class="avatar-gallery-card"
         :class="{ 'avatar-gallery-card--disabled': !avatar.realtime_available }"
+        :style="cardToneStyle(avatar)"
         role="button"
         tabindex="0"
         @click="openDetail(avatar)"
+        @keyup.enter="openDetail(avatar)"
       >
         <div class="avatar-gallery-card__visual">
-          <img
-            v-if="imageSource(avatar)"
-            class="avatar-gallery-card__image"
-            :src="imageSource(avatar) || ''"
-            :alt="avatar.name"
+          <div class="avatar-gallery-card__ambient" />
+          <StatusBadge
+            class="avatar-gallery-card__status"
+            :status="avatar.realtime_status"
+            :label="realtimeLabel(avatar)"
           />
-          <div v-else class="avatar-gallery-card__fallback">{{ initialsOf(avatar.name) }}</div>
-
-          <div class="avatar-gallery-card__overlay">
-            <div class="avatar-gallery-card__glow" :class="{ 'avatar-gallery-card__glow--warn': isInitializing(avatar) }" />
-            <StatusBadge :status="avatar.realtime_status" :label="realtimeLabel(avatar)" />
+          <div class="avatar-gallery-card__portrait" :style="{ viewTransitionName: transitionNameForAvatar(avatar) }">
+            <img
+              v-if="imageSource(avatar)"
+              class="avatar-gallery-card__image"
+              :src="imageSource(avatar) || ''"
+              :alt="avatar.name"
+            />
+            <div v-else class="avatar-gallery-card__fallback">{{ initialsOf(avatar.name) }}</div>
           </div>
         </div>
 
         <div class="avatar-gallery-card__body">
           <div class="avatar-gallery-card__headline">
-            <div>
+            <div class="avatar-gallery-card__identity">
               <h3>{{ avatar.name }}</h3>
-              <p>{{ clip(avatar.persona, 72) }}</p>
+              <p>{{ clip(avatar.persona || '未填写角色设定', 30) }}</p>
             </div>
-            <span class="avatar-gallery-card__stamp">{{ formatDate(avatar.updated_at || avatar.created_at) }}</span>
+            <div class="avatar-gallery-card__headline-meta">
+              <div
+                class="avatar-gallery-card__glow"
+                :class="{ 'avatar-gallery-card__glow--warn': isInitializing(avatar) }"
+              />
+              <span class="avatar-gallery-card__stamp">{{ formatDate(avatar.updated_at || avatar.created_at) }}</span>
+            </div>
           </div>
 
-          <div class="inline-meta">
+          <div class="avatar-gallery-card__meta">
+            <span class="meta-chip">{{ lamSourceLabel(avatar) }}</span>
+            <span class="meta-chip">{{ clip(knowledgeLabel(avatar), 20) }}</span>
             <span class="meta-chip">{{ avatar.base_config }}</span>
-            <span class="meta-chip">{{ avatar.llm_type || '未配置 LLM' }}</span>
-            <span class="meta-chip">{{ avatar.session_type }}</span>
           </div>
 
-          <div class="avatar-gallery-card__facts">
-            <div class="avatar-gallery-card__fact">
-              <span>知识库</span>
-              <strong>{{ knowledgeLabel(avatar) }}</strong>
-            </div>
-            <div class="avatar-gallery-card__fact">
-              <span>LAM 来源</span>
-              <strong>{{ lamSourceLabel(avatar) }}</strong>
-            </div>
-            <div class="avatar-gallery-card__fact">
+          <div class="avatar-gallery-card__footer">
+            <div class="avatar-gallery-card__asset">
               <span>形象资产</span>
-              <strong>{{ avatar.selected_lam_asset_name || avatar.selected_lam_asset_id || '未设置' }}</strong>
+              <strong>{{ clip(avatar.selected_lam_asset_name || avatar.selected_lam_asset_id || '未设置', 28) }}</strong>
             </div>
-            <div class="avatar-gallery-card__fact">
-              <span>当前状态</span>
-              <strong>{{ realtimeLabel(avatar) }}</strong>
-            </div>
-          </div>
 
-          <div class="avatar-gallery-card__actions">
-            <button class="ghost-button" type="button" @click.stop="openDetail(avatar)">查看详情</button>
-            <button
-              class="primary-button"
-              type="button"
-              :disabled="!avatar.realtime_available"
-              @click.stop="enterRealtime(avatar)"
-            >
-              {{ avatar.realtime_available ? '进入会话' : '构筑中' }}
-            </button>
-            <button class="tonal-button" type="button" @click.stop="navigate(`/avatars/${avatar.id}/edit`)">编辑</button>
-            <button class="tonal-button" type="button" @click.stop="navigate(`/debug/avatars/${avatar.id}/chat`)">
-              文本调试
-            </button>
-            <button class="danger-button" type="button" @click.stop="removeAvatar(avatar)">删除</button>
+            <div class="avatar-gallery-card__action-cluster">
+              <div class="avatar-gallery-card__actions avatar-gallery-card__actions--primary">
+                <button
+                  class="primary-button"
+                  type="button"
+                  :disabled="!avatar.realtime_available"
+                  @click.stop="enterRealtime(avatar)"
+                >
+                  {{ avatar.realtime_available ? '进入会话' : '构筑中' }}
+                </button>
+                <button class="ghost-button" type="button" @click.stop="openDetail(avatar)">查看详情</button>
+              </div>
+
+              <div class="avatar-gallery-card__actions avatar-gallery-card__actions--secondary">
+                <button class="tonal-button" type="button" title="编辑数字人" @click.stop="navigate(`/avatars/${avatar.id}/edit`)">
+                  编辑
+                </button>
+                <button
+                  class="tonal-button"
+                  type="button"
+                  title="文本调试"
+                  @click.stop="navigate(`/debug/avatars/${avatar.id}/chat`)"
+                >
+                  调试
+                </button>
+                <button class="danger-button" type="button" title="删除数字人" @click.stop="removeAvatar(avatar)">删除</button>
+              </div>
+            </div>
           </div>
         </div>
       </article>
@@ -318,30 +363,33 @@ onMounted(load)
 .avatar-gallery {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 24px;
 }
 
 .avatar-gallery-card {
   display: grid;
-  grid-template-columns: 228px minmax(0, 1fr);
+  grid-template-columns: minmax(138px, 30%) minmax(0, 1fr);
   gap: 0;
-  min-height: 340px;
+  min-height: 176px;
   overflow: hidden;
   border-radius: 28px;
-  border: 1px solid rgba(16, 32, 51, 0.08);
-  background: var(--bg-elevated);
+  border: 1px solid var(--avatar-accent-border, rgba(16, 32, 51, 0.08));
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.62)),
+    var(--avatar-accent-soft, rgba(109, 167, 199, 0.1));
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(var(--blur-panel));
   transition:
-    transform 180ms ease,
-    box-shadow 180ms ease,
-    border-color 180ms ease;
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease,
+    background-color 220ms ease;
 }
 
 .avatar-gallery-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-float);
-  border-color: rgba(79, 143, 183, 0.2);
+  transform: translate3d(0, -3px, 0);
+  box-shadow: 0 22px 54px var(--avatar-accent-glow, rgba(79, 143, 183, 0.16));
+  border-color: var(--avatar-accent-border, rgba(79, 143, 183, 0.2));
 }
 
 .avatar-gallery-card--disabled {
@@ -351,15 +399,53 @@ onMounted(load)
 .avatar-gallery-card__visual {
   position: relative;
   min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 18px;
   background:
-    radial-gradient(circle at top left, rgba(109, 167, 199, 0.22), transparent 34%),
-    linear-gradient(180deg, rgba(246, 249, 251, 0.82), rgba(229, 236, 242, 0.94));
+    radial-gradient(circle at top left, var(--avatar-accent-surface, rgba(109, 167, 199, 0.18)), transparent 34%),
+    linear-gradient(180deg, rgba(248, 250, 253, 0.7), rgba(239, 244, 248, 0.9));
+}
+
+.avatar-gallery-card__ambient {
+  position: absolute;
+  inset: 18% 16%;
+  border-radius: 42% 58% 62% 38% / 46% 38% 62% 54%;
+  background:
+    radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.94), transparent 42%),
+    var(--avatar-accent-soft, rgba(109, 167, 199, 0.14));
+  filter: blur(2px);
+  opacity: 0.95;
+}
+
+.avatar-gallery-card__status {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+}
+
+.avatar-gallery-card__portrait {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 102px);
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 26px;
+  padding: 6px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.42)),
+    var(--avatar-accent-soft, rgba(109, 167, 199, 0.12));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 20px 40px rgba(16, 32, 51, 0.08);
 }
 
 .avatar-gallery-card__image,
 .avatar-gallery-card__fallback {
   width: 100%;
   height: 100%;
+  border-radius: 20px;
 }
 
 .avatar-gallery-card__image {
@@ -369,61 +455,70 @@ onMounted(load)
 .avatar-gallery-card__fallback {
   display: grid;
   place-items: center;
-  font-size: 58px;
+  font-size: 40px;
   font-weight: 700;
-  color: var(--brand-primary-strong);
+  color: var(--avatar-accent-strong, var(--brand-primary-strong));
   background:
-    radial-gradient(circle at 30% 30%, rgba(143, 210, 194, 0.45), transparent 28%),
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.82), transparent 28%),
     linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(220, 232, 240, 0.96));
 }
 
-.avatar-gallery-card__overlay {
-  position: absolute;
-  inset: 18px 18px auto 18px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .avatar-gallery-card__glow {
-  width: 18px;
-  height: 18px;
+  width: 12px;
+  height: 12px;
   border-radius: 999px;
   background: var(--state-success);
   box-shadow:
-    0 0 0 10px rgba(99, 195, 155, 0.12),
-    0 0 32px rgba(99, 195, 155, 0.24);
+    0 0 0 8px rgba(99, 195, 155, 0.12),
+    0 0 24px rgba(99, 195, 155, 0.24);
 }
 
 .avatar-gallery-card__glow--warn {
   background: var(--state-warning);
   box-shadow:
-    0 0 0 10px rgba(231, 182, 91, 0.14),
-    0 0 32px rgba(231, 182, 91, 0.26);
+    0 0 0 8px rgba(231, 182, 91, 0.14),
+    0 0 24px rgba(231, 182, 91, 0.26);
 }
 
 .avatar-gallery-card__body {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 22px;
+  gap: 12px;
+  padding: 16px 18px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.32)),
+    transparent;
 }
 
 .avatar-gallery-card__headline {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  align-items: flex-start;
+  gap: 12px;
 }
 
-.avatar-gallery-card__headline h3 {
+.avatar-gallery-card__identity {
+  min-width: 0;
+}
+
+.avatar-gallery-card__identity h3 {
   margin: 0;
-  font-size: 28px;
+  font-size: 22px;
   line-height: 1.05;
 }
 
-.avatar-gallery-card__headline p {
-  margin: 10px 0 0;
+.avatar-gallery-card__identity p {
+  margin: 6px 0 0;
   color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.avatar-gallery-card__headline-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
 }
 
 .avatar-gallery-card__stamp {
@@ -432,37 +527,67 @@ onMounted(load)
   white-space: nowrap;
 }
 
-.avatar-gallery-card__facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.avatar-gallery-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.avatar-gallery-card__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   gap: 12px;
+  margin-top: auto;
 }
 
-.avatar-gallery-card__fact {
-  padding: 14px 16px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.58);
-  border: 1px solid rgba(16, 32, 51, 0.05);
+.avatar-gallery-card__asset {
+  min-width: 0;
+  max-width: 38%;
 }
 
-.avatar-gallery-card__fact span {
+.avatar-gallery-card__asset span {
   display: block;
   color: var(--text-tertiary);
   font-size: 12px;
 }
 
-.avatar-gallery-card__fact strong {
+.avatar-gallery-card__asset strong {
   display: block;
-  margin-top: 8px;
+  margin-top: 6px;
   font-size: 14px;
   word-break: break-word;
+}
+
+.avatar-gallery-card__action-cluster {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
 }
 
 .avatar-gallery-card__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: auto;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.avatar-gallery-card__actions :deep(button),
+.avatar-gallery-card__actions button {
+  padding: 8px 11px;
+  font-size: 13px;
+}
+
+.avatar-gallery-card__actions--primary :deep(button),
+.avatar-gallery-card__actions--primary button {
+  min-width: 92px;
+}
+
+.avatar-gallery-card__actions--secondary :deep(button),
+.avatar-gallery-card__actions--secondary button {
+  min-width: 0;
+  padding: 7px 10px;
+  font-size: 12px;
 }
 
 @media (max-width: 1200px) {
@@ -484,17 +609,35 @@ onMounted(load)
   }
 
   .avatar-gallery-card__visual {
-    min-height: 280px;
+    min-height: 180px;
+  }
+
+  .avatar-gallery-card__footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .avatar-gallery-card__asset {
+    max-width: none;
+  }
+
+  .avatar-gallery-card__action-cluster {
+    justify-items: stretch;
+  }
+
+  .avatar-gallery-card__actions {
+    justify-content: flex-start;
   }
 }
 
 @media (max-width: 640px) {
-  .avatar-gallery-card__facts {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .avatar-gallery-card__headline {
     flex-direction: column;
+  }
+
+  .avatar-gallery-card__headline-meta {
+    justify-content: space-between;
+    width: 100%;
   }
 }
 </style>

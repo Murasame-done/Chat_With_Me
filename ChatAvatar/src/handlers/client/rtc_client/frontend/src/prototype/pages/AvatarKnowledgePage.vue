@@ -317,8 +317,11 @@ onMounted(load)
 .knowledge-fact {
   padding: 16px;
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.6);
-  border: 1px solid rgba(16, 32, 51, 0.05);
+  background:
+    linear-gradient(180deg, rgba(17, 28, 41, 0.72), rgba(9, 15, 24, 0.86)),
+    rgba(8, 14, 22, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 40px rgba(3, 7, 18, 0.14);
 }
 
 .knowledge-fact span {

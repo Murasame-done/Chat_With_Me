@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 interface HealthItem {
   key: string
@@ -14,6 +14,16 @@ const props = defineProps<{
 }>()
 
 const open = ref(false)
+
+function closePanel() {
+  open.value = false
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    closePanel()
+  }
+}
 
 function normalize(status?: string | null) {
   return (status || 'unknown').toLowerCase()
@@ -48,6 +58,19 @@ const summaryLabel = computed(() => {
   }
   return '系统状态待确认'
 })
+
+watch(open, (value) => {
+  document.body.style.overflow = value ? 'hidden' : ''
+})
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  document.body.style.overflow = ''
+})
 </script>
 
 <template>
@@ -67,19 +90,36 @@ const summaryLabel = computed(() => {
       </div>
     </button>
 
-    <div v-if="open" class="health-panel">
-      <div v-for="item in items" :key="item.key" class="health-panel__row">
-        <div class="health-panel__meta">
-          <span class="health-trigger__dot" :class="`health-trigger__dot--${toneOf(item.status)}`" />
-          <div>
-            <p>{{ item.label }}</p>
-            <small>{{ item.detail || '已纳入本地联调链路检查' }}</small>
+    <Teleport to="body">
+      <div v-if="open" class="health-dialog">
+        <button class="health-dialog__backdrop" type="button" aria-label="关闭系统健康窗口" @click="closePanel" />
+
+        <div class="health-panel" role="dialog" aria-modal="true" aria-label="系统健康">
+          <div class="health-panel__header">
+            <div>
+              <span class="health-panel__eyebrow">System Health</span>
+              <h3>系统健康</h3>
+              <p>{{ summaryLabel }}</p>
+            </div>
+            <button class="health-panel__close" type="button" aria-label="关闭系统健康窗口" @click="closePanel">
+              关闭
+            </button>
           </div>
+
+          <div v-for="item in items" :key="item.key" class="health-panel__row">
+            <div class="health-panel__meta">
+              <span class="health-trigger__dot" :class="`health-trigger__dot--${toneOf(item.status)}`" />
+              <div>
+                <p>{{ item.label }}</p>
+                <small>{{ item.detail || '已纳入本地联调链路检查' }}</small>
+              </div>
+            </div>
+            <strong>{{ item.status || 'unknown' }}</strong>
+          </div>
+          <p v-if="checkedAt" class="health-panel__foot">最近检查 {{ checkedAt }}</p>
         </div>
-        <strong>{{ item.status || 'unknown' }}</strong>
       </div>
-      <p v-if="checkedAt" class="health-panel__foot">最近检查 {{ checkedAt }}</p>
-    </div>
+    </Teleport>
   </div>
 </template>
 
@@ -91,14 +131,15 @@ const summaryLabel = computed(() => {
 .health-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  min-width: 196px;
-  padding: 12px 14px;
+  gap: 10px;
+  min-width: 170px;
+  min-height: 42px;
+  padding: 9px 12px;
   border-radius: 999px;
-  border: 1px solid var(--line-soft);
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-soft);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(241, 245, 251, 0.96);
+  box-shadow: none;
   backdrop-filter: blur(var(--blur-panel));
 }
 
@@ -109,10 +150,10 @@ const summaryLabel = computed(() => {
 }
 
 .health-trigger__dot {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
-  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.34);
+  box-shadow: 0 0 0 4px rgba(122, 182, 223, 0.08);
 }
 
 .health-trigger__dot--ok {
@@ -138,29 +179,84 @@ const summaryLabel = computed(() => {
 }
 
 .health-trigger__title {
-  font-size: 12px;
+  font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-tertiary);
+  color: rgba(173, 187, 203, 0.58);
 }
 
 .health-trigger__summary {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  color: rgba(241, 245, 251, 0.94);
 }
 
 .health-panel {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 12px);
-  z-index: 20;
-  width: min(320px, calc(100vw - 32px));
-  padding: 14px;
-  border-radius: 24px;
+  position: relative;
+  z-index: 1;
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(78vh, 560px);
+  overflow: auto;
+  padding: 18px;
+  border-radius: 26px;
   border: 1px solid var(--line-soft);
   background: var(--bg-elevated-strong);
   box-shadow: var(--shadow-float);
   backdrop-filter: blur(var(--blur-panel));
+}
+
+.health-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: grid;
+  place-items: start end;
+  padding: 96px 28px 28px;
+}
+
+.health-dialog__backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(7, 12, 20, 0.36);
+  backdrop-filter: blur(4px);
+}
+
+.health-panel__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(16, 32, 51, 0.08);
+}
+
+.health-panel__eyebrow {
+  display: inline-block;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.health-panel__header h3 {
+  margin: 8px 0 0;
+  font-size: 20px;
+}
+
+.health-panel__header p {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.health-panel__close {
+  padding: 9px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .health-panel__row {
@@ -202,5 +298,17 @@ const summaryLabel = computed(() => {
   margin: 10px 0 0;
   color: var(--text-tertiary);
   font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .health-dialog {
+    place-items: end stretch;
+    padding: 16px;
+  }
+
+  .health-panel {
+    width: 100%;
+    max-height: min(82vh, 640px);
+  }
 }
 </style>

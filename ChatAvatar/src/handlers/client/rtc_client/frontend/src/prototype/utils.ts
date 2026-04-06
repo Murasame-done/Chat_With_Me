@@ -105,23 +105,59 @@ export function accentRgbFromSeed(seed?: string | null): AccentRgb {
   }
 }
 
+export function accentChroma(color: AccentRgb): number {
+  return Math.max(color.r, color.g, color.b) - Math.min(color.r, color.g, color.b)
+}
+
+export function blendAccentRgb(base: AccentRgb, tint: AccentRgb, mixAmount = 0.24): AccentRgb {
+  const amount = Math.max(0, Math.min(1, mixAmount))
+  return {
+    r: clampColor(base.r * (1 - amount) + tint.r * amount),
+    g: clampColor(base.g * (1 - amount) + tint.g * amount),
+    b: clampColor(base.b * (1 - amount) + tint.b * amount),
+  }
+}
+
+export function enhanceAccentRgb(color: AccentRgb): AccentRgb {
+  const average = (color.r + color.g + color.b) / 3
+  const chroma = accentChroma(color)
+  const spread = chroma < 18 ? 2.05 : chroma < 42 ? 1.72 : 1.42
+  const lift = chroma < 18 ? 18 : 12
+
+  const boosted = {
+    r: average + (color.r - average) * spread + lift,
+    g: average + (color.g - average) * spread + lift,
+    b: average + (color.b - average) * spread + lift,
+  }
+
+  const minChannel = Math.min(boosted.r, boosted.g, boosted.b)
+  const floorLift = minChannel < 72 ? 72 - minChannel : 0
+
+  return {
+    r: clampColor(boosted.r + floorLift),
+    g: clampColor(boosted.g + floorLift),
+    b: clampColor(boosted.b + floorLift),
+  }
+}
+
 export function rgbaFromAccent(color: AccentRgb, alpha: number): string {
   return `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha})`
 }
 
 export function accentStyleVars(color: AccentRgb): Record<string, string> {
+  const vivid = enhanceAccentRgb(color)
   const strong = {
-    r: clampColor(color.r - 14),
-    g: clampColor(color.g - 10),
-    b: clampColor(color.b - 6),
+    r: clampColor(vivid.r - 16),
+    g: clampColor(vivid.g - 10),
+    b: clampColor(vivid.b - 6),
   }
 
   return {
-    '--avatar-accent': rgbaFromAccent(color, 1),
-    '--avatar-accent-soft': rgbaFromAccent(color, 0.12),
-    '--avatar-accent-surface': rgbaFromAccent(color, 0.18),
-    '--avatar-accent-border': rgbaFromAccent(color, 0.26),
-    '--avatar-accent-glow': rgbaFromAccent(color, 0.32),
+    '--avatar-accent': rgbaFromAccent(vivid, 1),
+    '--avatar-accent-soft': rgbaFromAccent(vivid, 0.18),
+    '--avatar-accent-surface': rgbaFromAccent(vivid, 0.28),
+    '--avatar-accent-border': rgbaFromAccent(vivid, 0.42),
+    '--avatar-accent-glow': rgbaFromAccent(vivid, 0.56),
     '--avatar-accent-strong': rgbaFromAccent(strong, 1),
   }
 }

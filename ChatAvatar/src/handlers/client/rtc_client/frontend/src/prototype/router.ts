@@ -1,7 +1,11 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 
 export type AppRoute =
+  | { name: 'design-lab'; path: '/design' }
+  | { name: 'design-landing'; path: '/design/start' }
+  | { name: 'design-workspace'; path: '/design/workspace' }
   | { name: 'avatars'; path: '/avatars' }
+  | { name: 'avatar-create-guide'; path: '/avatars/guide/create' }
   | { name: 'avatar-new'; path: '/avatars/new' }
   | { name: 'avatar-detail'; path: string; avatarId: string }
   | { name: 'avatar-edit'; path: string; avatarId: string }
@@ -23,8 +27,20 @@ function normalizePath(path: string): string {
 
 export function parseRoute(rawPath: string): AppRoute {
   const path = normalizePath(rawPath)
+  if (path === '/design') {
+    return { name: 'design-lab', path: '/design' }
+  }
+  if (path === '/design/start') {
+    return { name: 'design-landing', path: '/design/start' }
+  }
+  if (path === '/design/workspace') {
+    return { name: 'design-workspace', path: '/design/workspace' }
+  }
   if (path === '/avatars') {
     return { name: 'avatars', path: '/avatars' }
+  }
+  if (path === '/avatars/guide/create') {
+    return { name: 'avatar-create-guide', path: '/avatars/guide/create' }
   }
   if (path === '/avatars/new') {
     return { name: 'avatar-new', path: '/avatars/new' }

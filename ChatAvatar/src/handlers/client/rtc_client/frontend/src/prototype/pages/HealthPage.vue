@@ -147,8 +147,11 @@ onMounted(load)
 .metric-card {
   padding: 18px;
   border-radius: 24px;
-  border: 1px solid rgba(16, 32, 51, 0.06);
-  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    linear-gradient(180deg, rgba(17, 28, 41, 0.72), rgba(9, 15, 24, 0.86)),
+    rgba(8, 14, 22, 0.8);
+  box-shadow: 0 20px 40px rgba(3, 7, 18, 0.18);
 }
 
 .metric-card__label {
@@ -182,7 +185,7 @@ onMounted(load)
   gap: 12px;
   align-items: center;
   padding: 12px 0;
-  border-top: 1px solid rgba(16, 32, 51, 0.06);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .dependency-item:first-child {

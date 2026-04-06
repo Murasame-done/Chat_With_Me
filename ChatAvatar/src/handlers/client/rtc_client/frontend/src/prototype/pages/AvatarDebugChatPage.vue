@@ -429,8 +429,11 @@ onMounted(load)
 .debug-note {
   padding: 16px;
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.6);
-  border: 1px solid rgba(16, 32, 51, 0.05);
+  background:
+    linear-gradient(180deg, rgba(17, 28, 41, 0.72), rgba(9, 15, 24, 0.86)),
+    rgba(8, 14, 22, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 40px rgba(3, 7, 18, 0.14);
 }
 
 .debug-fact span {
@@ -490,19 +493,19 @@ onMounted(load)
 
 .message-bubble--user {
   justify-self: end;
-  background: rgba(109, 167, 199, 0.14);
+  background: rgba(122, 182, 223, 0.18);
 }
 
 .message-bubble--assistant {
   justify-self: start;
-  background: rgba(143, 210, 194, 0.16);
+  background: rgba(217, 184, 125, 0.14);
 }
 
 .message-bubble--system {
   justify-self: center;
   max-width: 100%;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px dashed rgba(16, 32, 51, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px dashed rgba(255, 255, 255, 0.14);
 }
 
 .message-bubble--pending {

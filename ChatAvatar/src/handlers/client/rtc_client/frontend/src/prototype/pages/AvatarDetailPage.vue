@@ -317,8 +317,9 @@ onMounted(load)
   overflow: hidden;
   border-radius: 28px;
   background:
-    radial-gradient(circle at top left, rgba(109, 167, 199, 0.24), transparent 28%),
-    linear-gradient(180deg, rgba(242, 247, 250, 0.92), rgba(228, 236, 241, 0.94));
+    radial-gradient(circle at top left, rgba(122, 182, 223, 0.22), transparent 28%),
+    linear-gradient(180deg, rgba(17, 28, 41, 0.8), rgba(9, 15, 24, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .profile-hero__image,
@@ -387,8 +388,11 @@ onMounted(load)
 .profile-summary-card {
   padding: 16px;
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.64);
-  border: 1px solid rgba(16, 32, 51, 0.05);
+  background:
+    linear-gradient(180deg, rgba(17, 28, 41, 0.72), rgba(9, 15, 24, 0.86)),
+    rgba(8, 14, 22, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 40px rgba(3, 7, 18, 0.14);
 }
 
 .profile-fact span,
@@ -450,8 +454,10 @@ onMounted(load)
   margin-top: 16px;
   padding: 16px 18px;
   border-radius: 22px;
-  background: rgba(255, 255, 255, 0.56);
-  border: 1px solid rgba(16, 32, 51, 0.05);
+  background:
+    linear-gradient(180deg, rgba(17, 28, 41, 0.68), rgba(9, 15, 24, 0.82)),
+    rgba(8, 14, 22, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .dependency-list {
@@ -465,7 +471,7 @@ onMounted(load)
   align-items: flex-start;
   gap: 14px;
   padding: 16px 0;
-  border-top: 1px solid rgba(16, 32, 51, 0.06);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .dependency-item:first-child {

@@ -6,9 +6,12 @@ import { deleteAvatar, listAvatars } from '../api'
 import { navigate } from '../router'
 import type { AvatarResponse } from '../types'
 import {
+  accentChroma,
   accentRgbFromSeed,
   accentStyleVars,
+  blendAccentRgb,
   clip,
+  enhanceAccentRgb,
   formatDate,
   formatError,
   initialsOf,
@@ -89,7 +92,7 @@ function transitionNameForAvatar(avatar: AvatarResponse) {
 }
 
 function cardToneStyle(avatar: AvatarResponse) {
-  return accentStyleMap.value[avatar.id] || accentStyleVars(accentRgbFromSeed(avatar.name || avatar.id))
+  return accentStyleMap.value[avatar.id] || accentStyleVars(enhanceAccentRgb(accentRgbFromSeed(avatar.name || avatar.id)))
 }
 
 async function hydrateAccentStyles(items: AvatarResponse[]) {
@@ -99,7 +102,15 @@ async function hydrateAccentStyles(items: AvatarResponse[]) {
     items.map(async (avatar) => {
       const image = imageSource(avatar)
       const sampled = await sampleImageAccent(image)
-      nextMap[avatar.id] = accentStyleVars(sampled || accentRgbFromSeed(avatar.name || avatar.id))
+      const seeded = accentRgbFromSeed(avatar.name || avatar.id)
+      const mixed = sampled
+        ? blendAccentRgb(
+            enhanceAccentRgb(sampled),
+            seeded,
+            accentChroma(sampled) < 22 ? 0.38 : 0.18,
+          )
+        : seeded
+      nextMap[avatar.id] = accentStyleVars(mixed)
     }),
   )
 
@@ -148,7 +159,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="page-grid">
+  <section class="page-grid avatar-gallery-page">
     <div class="surface-card matrix-overview">
       <div class="matrix-overview__copy">
         <p class="matrix-overview__eyebrow">Avatar Gallery</p>
@@ -308,7 +319,7 @@ onMounted(load)
 
 .matrix-overview__eyebrow {
   margin: 0 0 10px;
-  color: var(--brand-primary-strong);
+  color: rgba(227, 190, 116, 0.84);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -335,8 +346,11 @@ onMounted(load)
 .metric-card {
   padding: 18px;
   border-radius: 24px;
-  border: 1px solid rgba(16, 32, 51, 0.06);
-  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    linear-gradient(180deg, rgba(17, 28, 41, 0.72), rgba(9, 15, 24, 0.86)),
+    rgba(8, 14, 22, 0.8);
+  box-shadow: 0 20px 40px rgba(3, 7, 18, 0.18);
 }
 
 .metric-card__label {
@@ -375,9 +389,10 @@ onMounted(load)
   border-radius: 28px;
   border: 1px solid var(--avatar-accent-border, rgba(16, 32, 51, 0.08));
   background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.62)),
-    var(--avatar-accent-soft, rgba(109, 167, 199, 0.1));
-  box-shadow: var(--shadow-soft);
+    radial-gradient(circle at top left, var(--avatar-accent-surface, rgba(109, 167, 199, 0.18)), transparent 48%),
+    linear-gradient(160deg, rgba(17, 28, 41, 0.84), rgba(9, 15, 24, 0.72)),
+    var(--avatar-accent-soft, rgba(109, 167, 199, 0.08));
+  box-shadow: 0 28px 64px rgba(3, 7, 18, 0.3);
   backdrop-filter: blur(var(--blur-panel));
   transition:
     transform 220ms ease,
@@ -399,23 +414,34 @@ onMounted(load)
 .avatar-gallery-card__visual {
   position: relative;
   min-height: 100%;
-  display: grid;
-  place-items: center;
-  padding: 18px;
+  display: block;
+  padding: 0;
   background:
     radial-gradient(circle at top left, var(--avatar-accent-surface, rgba(109, 167, 199, 0.18)), transparent 34%),
-    linear-gradient(180deg, rgba(248, 250, 253, 0.7), rgba(239, 244, 248, 0.9));
+    linear-gradient(180deg, rgba(15, 27, 42, 0.88), rgba(10, 18, 30, 0.94));
+}
+
+.avatar-gallery-card__visual::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(180deg, rgba(6, 10, 16, 0.12), rgba(6, 10, 16, 0.34)),
+    linear-gradient(110deg, rgba(8, 14, 22, 0) 0%, rgba(8, 14, 22, 0.16) 58%, rgba(8, 14, 22, 0.42) 100%);
+  pointer-events: none;
 }
 
 .avatar-gallery-card__ambient {
   position: absolute;
-  inset: 18% 16%;
+  inset: 16% 12%;
   border-radius: 42% 58% 62% 38% / 46% 38% 62% 54%;
   background:
-    radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.94), transparent 42%),
-    var(--avatar-accent-soft, rgba(109, 167, 199, 0.14));
-  filter: blur(2px);
-  opacity: 0.95;
+    radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.32), transparent 42%),
+    var(--avatar-accent-surface, rgba(109, 167, 199, 0.18));
+  filter: blur(14px);
+  opacity: 0.46;
+  pointer-events: none;
 }
 
 .avatar-gallery-card__status {
@@ -426,26 +452,23 @@ onMounted(load)
 }
 
 .avatar-gallery-card__portrait {
-  position: relative;
-  z-index: 1;
-  width: min(100%, 102px);
-  aspect-ratio: 4 / 5;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
-  border-radius: 26px;
-  padding: 6px;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.42)),
-    var(--avatar-accent-soft, rgba(109, 167, 199, 0.12));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 20px 40px rgba(16, 32, 51, 0.08);
+  border-radius: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
 }
 
 .avatar-gallery-card__image,
 .avatar-gallery-card__fallback {
   width: 100%;
   height: 100%;
-  border-radius: 20px;
+  border-radius: 0;
 }
 
 .avatar-gallery-card__image {
@@ -459,8 +482,8 @@ onMounted(load)
   font-weight: 700;
   color: var(--avatar-accent-strong, var(--brand-primary-strong));
   background:
-    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.82), transparent 28%),
-    linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(220, 232, 240, 0.96));
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.18), transparent 28%),
+    linear-gradient(160deg, rgba(20, 34, 50, 0.96), rgba(12, 21, 33, 0.96));
 }
 
 .avatar-gallery-card__glow {
@@ -486,8 +509,9 @@ onMounted(load)
   gap: 12px;
   padding: 16px 18px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.32)),
-    transparent;
+    radial-gradient(circle at top left, var(--avatar-accent-soft, rgba(109, 167, 199, 0.12)), transparent 54%),
+    linear-gradient(180deg, rgba(14, 24, 36, 0.92), rgba(8, 14, 22, 0.96));
+  border-left: 1px solid var(--avatar-accent-border, rgba(255, 255, 255, 0.08));
 }
 
 .avatar-gallery-card__headline {
@@ -505,11 +529,12 @@ onMounted(load)
   margin: 0;
   font-size: 22px;
   line-height: 1.05;
+  color: rgba(247, 250, 252, 0.97);
 }
 
 .avatar-gallery-card__identity p {
   margin: 6px 0 0;
-  color: var(--text-secondary);
+  color: rgba(225, 232, 240, 0.82);
   font-size: 13px;
   line-height: 1.45;
 }
@@ -522,7 +547,7 @@ onMounted(load)
 }
 
 .avatar-gallery-card__stamp {
-  color: var(--text-tertiary);
+  color: rgba(201, 213, 225, 0.72);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -531,6 +556,12 @@ onMounted(load)
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.avatar-gallery-card__meta .meta-chip {
+  color: rgba(240, 245, 250, 0.86);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--avatar-accent-border, rgba(255, 255, 255, 0.08));
 }
 
 .avatar-gallery-card__footer {
@@ -548,7 +579,7 @@ onMounted(load)
 
 .avatar-gallery-card__asset span {
   display: block;
-  color: var(--text-tertiary);
+  color: rgba(191, 203, 216, 0.72);
   font-size: 12px;
 }
 
@@ -556,6 +587,7 @@ onMounted(load)
   display: block;
   margin-top: 6px;
   font-size: 14px;
+  color: rgba(246, 249, 252, 0.95);
   word-break: break-word;
 }
 
